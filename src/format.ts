@@ -49,7 +49,7 @@ export function toProgram(scraped: ScrapedRace[], now = new Date(), program = DE
   if (!scraped.length) throw new Error("No race to format");
   const date = parseDate(scraped[0].date);
   const races = scraped
-    .map((r, i) => ({ r, num: Number(r.url.match(/\/R(\d+)\/?$/)?.[1] ?? i + 1) }))
+    .map((r, i) => ({ r, num: Number(r.url.match(/\/R(\d+)\/?(?:\?|$)/)?.[1] ?? i + 1) }))
     .sort((a, b) => a.num - b.num)
     .map(({ r, num }) => {
       const d = parseDate(r.date);

@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fixtureUrls } from "../src/lib.ts";
+import { fixtureUrls, racecardUrl } from "../src/lib.ts";
 
-test("builds R1..Rn urls for a fixture", () => {
-  assert.deepEqual(fixtureUrls(412, 2), [
-    "https://www.mtcjockeyclub.com/form-guide/fixtures/412/R1",
-    "https://www.mtcjockeyclub.com/form-guide/fixtures/412/R2",
-  ]);
+const base = "https://www.mtcjockeyclub.com/form-guide/fixtures";
+
+test("builds R1..Rn race card urls for a fixture", () => {
+  assert.deepEqual(fixtureUrls(412, 2), [`${base}/412/R1?isResults=false`, `${base}/412/R2?isResults=false`]);
 });
 
-test("defaults to fixture 399 with 6 races", () => {
+test("defaults to fixture 400 with 8 races", () => {
   const urls = fixtureUrls();
-  assert.equal(urls.length, 6);
-  assert.match(urls[0], /\/fixtures\/399\/R1$/);
+  assert.equal(urls.length, 8);
+  assert.equal(urls[7], `${base}/400/R8?isResults=false`);
+});
+
+test("forces the race card on a results url", () => {
+  const url = `${base}/mauritius/champ-de-mars-400/2026-11-28/R1`;
+  assert.equal(racecardUrl(url), `${url}?isResults=false`);
+  assert.equal(racecardUrl(`${url}?isResults=true`), `${url}?isResults=false`);
 });

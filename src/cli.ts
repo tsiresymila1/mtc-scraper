@@ -15,7 +15,7 @@ import { parseRace } from "./parse.ts";
 const { positionals, values } = parseArgs({
   options: {
     file: { type: "string", short: "f" }, // text file, one url per line
-    fixture: { type: "string", short: "n", default: String(DEFAULT_FIXTURE) }, // fixture id in the url (399)
+    fixture: { type: "string", short: "n", default: String(DEFAULT_FIXTURE) }, // fixture id in the url (400)
     races: { type: "string", default: String(DEFAULT_RACES) }, // R1..R<races>
     engine: { type: "string", short: "e", default: "clearcote" }, // see ENGINES
     "license-key": { type: "string" }, // cloak; default: env var
@@ -29,7 +29,7 @@ const { positionals, values } = parseArgs({
 });
 if (values.help) {
   console.log(
-    "Usage: npm run scrape -- [url ...] [-f urls.txt] [-n fixture] [--races 6] [-e cloak|clearcote|camoufox] [--license-key KEY]\n" +
+    "Usage: npm run scrape -- [url ...] [-f urls.txt] [-n fixture] [--races 8] [-e cloak|clearcote|camoufox] [--license-key KEY]\n" +
       "         [--prog-code CDM10] [--prog-name CDM] [--prog-long-name \"Champ De Mars\"] [-o out/races.json]\n" +
       "No argument in a terminal: interactive questions with defaults.",
   );
