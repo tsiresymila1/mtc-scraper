@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { toProgram } from "../src/format.ts";
+import { toDisplay, toProgram } from "../src/format.ts";
 
 const read = (name: string) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -41,6 +41,24 @@ test("program identity is overridable", () => {
     [p.progCode, p.progName, p.progShortName, p.progLongName],
     ["XX1", "XX", "XX", "Some Track"],
   );
+});
+
+test("display format has the keys of the target file", () => {
+  const keys = (o: object) => Object.keys(o);
+  const meeting = (x: any) => x.CDM[Object.keys(x.CDM)[0]];
+  const expected = meeting(read("expected-display.json"));
+  const actual = meeting(toDisplay(read("scraped-races.json")));
+  assert.deepEqual(keys(actual), keys(expected));
+  assert.deepEqual(keys(actual.race[0]), keys(expected.race[0]));
+  assert.deepEqual(keys(actual.race[0].runners[0]), keys(expected.race[0].runners[0]));
+});
+
+test("display runner: allowance comes off the weight, apostrophe becomes a space", () => {
+  const [race] = read("scraped-races.json");
+  race.runners = [{ ...race.runners[0], horse: "LA CADIERE D'AZUR", jockey: "L JOGAHIR (-4kg)", weight: 61, odds: null }];
+  const meeting: any = Object.values(toDisplay([race]).CDM)[0];
+  const r = meeting.race[0].runners[0];
+  assert.deepEqual([r.HorseName, r.JockeyName, r.weight, r.WinOdd], ["LA CADIERE D AZUR", "L JOGAHIR", "57.0", "9999"]);
 });
 
 test("rejects empty input", () => {

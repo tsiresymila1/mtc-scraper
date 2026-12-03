@@ -7,7 +7,7 @@ src/cli.ts        entry: url -> browser -> parse -> JSON
 src/engines.ts    browser engines: clearcote (default), cloak, camoufox
 src/browser.ts    loads pages with the chosen engine, extracts raw strings from the DOM
 src/parse.ts      pure: raw strings -> typed Race (unit-tested)
-src/format.ts     pure: scraped races -> output JSON (fileDT / sports / programs.Horse Racing.Mauritius[].races[].runners[])
+src/format.ts     pure: scraped races -> caisse.json and display.json
 src/challenge.ts  Cloudflare challenge detection
 src/moli.ts       alternative: Markdown export through the Moli CLI
 test/             node:test unit tests
@@ -16,7 +16,7 @@ out/              generated output (gitignored)
 
 ```sh
 npm install
-npm run scrape -- [url ...] [-f urls.txt] [-n fixture] [--races 8] [-e cloak|clearcote|camoufox] [--license-key KEY] [--prog-code CDM10] [--prog-name CDM] [--prog-long-name "Champ De Mars"] [-o out/races.json]   # urls.txt: one url per line, "#" comments
+npm run scrape -- [url ...] [-f urls.txt] [-n fixture] [--races 8] [-e cloak|clearcote|camoufox] [--license-key KEY] [--prog-code CDM10] [--prog-name CDM] [--prog-long-name "Champ De Mars"] [-o out]   # urls.txt: one url per line, "#" comments
 npm test
 npm run typecheck
 ```
@@ -30,7 +30,10 @@ Engines (`-e clearcote|cloak|camoufox`, default `clearcote`):
 - `clearcote`: open build needs no key; downloads its binary (+ ~52 MB geoip db) on first run.
 - `camoufox`: Firefox-based; run `npx camoufox-js fetch` once. `playwright-core` is pinned to 1.62.x (camoufox-js peer range).
 
-Output (`out/races.json`): one "program" object, shape of `test/fixtures/expected-program.json`, built by `src/format.ts` (races sorted by their `/R<n>` URL suffix, `fileDT` in Mauritius time). Choices the sample does not settle: scratched runners stay in the list with `runnerStatus: "SCRATCHED"` (the sample only has `OPEN`), `odds.Place` is always `9999`, `odds.Win` is the scraped price or `9999`, `runnerOwner` is a constant. Nothing is written when no race could be scraped.
+Output: two files in `out/` (`-o <dir>`), built by `src/format.ts` from the same scrape.
+
+- `display.json`: `<progName>.<YYYYMMDD>.race[]`, shape of `test/fixtures/expected-display.json`. `weight` is the weight minus the jockey allowance, `currentRace` equals `highestRace`, scratched runners are listed like the others (the format has no status field).
+- `caisse.json`: one "program" object, shape of `test/fixtures/expected-program.json`, built by `src/format.ts` (races sorted by their `/R<n>` URL suffix, `fileDT` in Mauritius time). Choices the sample does not settle: scratched runners stay in the list with `runnerStatus: "SCRATCHED"` (the sample only has `OPEN`), `odds.Place` is always `9999`, `odds.Win` is the scraped price or `9999`, `runnerOwner` is a constant. Nothing is written when no race could be scraped.
 
 The race card is always requested (`?isResults=false`, otherwise a finished race shows its results). Pages are waited on until the runner table (`.race-result-table`) appears (up to 30 s), so a Cloudflare challenge can resolve itself.
 

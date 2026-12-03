@@ -1,5 +1,6 @@
-// Output format: scraped races -> the "program" JSON expected downstream
-// (fileDT / sports / programs["Horse Racing"].Mauritius[]).
+// Output formats: scraped races -> the two JSON files expected downstream
+// caisse.json  (toProgram): fileDT / sports / programs["Horse Racing"].Mauritius[]
+// display.json (toDisplay): <progName>.<YYYYMMDD>.race[]
 import type { Race, Runner } from "./parse.ts";
 
 export type ScrapedRace = Race & { url: string };
@@ -31,13 +32,24 @@ function fileDT(now: Date) {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
+// the jockey cell may carry a weight allowance: "L JOGAHIR (-4kg)"
+const ALLOWANCE = /\s*\(([+-]?\d+(?:\.\d+)?)\s*kg\)/i;
+const jockeyName = (r: Runner) => (r.jockey ?? "").replace(ALLOWANCE, "");
+
+// races of the meeting, ordered by the /R<n> url suffix
+function numbered(scraped: ScrapedRace[]) {
+  if (!scraped.length) throw new Error("No race to format");
+  return scraped
+    .map((r, i) => ({ r, num: Number(r.url.match(/\/R(\d+)\/?(?:\?|$)/)?.[1] ?? i + 1) }))
+    .sort((a, b) => a.num - b.num);
+}
+
 function toRunner(r: Runner) {
   return {
     runnerIdx: String(r.tab),
     runnerName: r.horse.replaceAll("'", ""),
     runnerLane: r.bp == null ? "" : String(r.bp),
-    // jockey allowance "(-4kg)" is not part of the name
-    runnerJockey: (r.jockey ?? "").replace(/\s*\([+-]?\d+(?:\.\d+)?\s*kg\)/i, ""),
+    runnerJockey: jockeyName(r),
     runnerStable: r.trainer ?? "", // the format puts the trainer here
     runnerOwner: "",
     runnerStatus: r.scratched ? "SCRATCHED" : "OPEN",
@@ -46,26 +58,23 @@ function toRunner(r: Runner) {
 }
 
 export function toProgram(scraped: ScrapedRace[], now = new Date(), program = DEFAULT_PROGRAM) {
-  if (!scraped.length) throw new Error("No race to format");
-  const date = parseDate(scraped[0].date);
-  const races = scraped
-    .map((r, i) => ({ r, num: Number(r.url.match(/\/R(\d+)\/?(?:\?|$)/)?.[1] ?? i + 1) }))
-    .sort((a, b) => a.num - b.num)
-    .map(({ r, num }) => {
-      const d = parseDate(r.date);
-      const time = r.startTime ?? "";
-      return {
-        raceNum: String(num),
-        raceTitle: r.name ?? "",
-        raceDistance: String(r.distanceM ?? ""),
-        raceDate: `${d.y}${d.m}${d.d}`,
-        raceTime: time.replace(":", ""),
-        raceDT: `${d.y}-${d.m}-${d.d} ${time}`,
-        raceStatus: "OPEN",
-        raceNumOfRunners: r.runners.length,
-        runners: r.runners.map(toRunner),
-      };
-    });
+  const ordered = numbered(scraped);
+  const date = parseDate(ordered[0].r.date);
+  const races = ordered.map(({ r, num }) => {
+    const d = parseDate(r.date);
+    const time = r.startTime ?? "";
+    return {
+      raceNum: String(num),
+      raceTitle: r.name ?? "",
+      raceDistance: String(r.distanceM ?? ""),
+      raceDate: `${d.y}${d.m}${d.d}`,
+      raceTime: time.replace(":", ""),
+      raceDT: `${d.y}-${d.m}-${d.d} ${time}`,
+      raceStatus: "OPEN",
+      raceNumOfRunners: r.runners.length,
+      runners: r.runners.map(toRunner),
+    };
+  });
 
   return {
     fileDT: fileDT(now),
@@ -95,6 +104,53 @@ export function toProgram(scraped: ScrapedRace[], now = new Date(), program = DE
             races,
           },
         ],
+      },
+    },
+  };
+}
+
+function toDisplayRunner(r: Runner) {
+  const allowance = Number(r.jockey?.match(ALLOWANCE)?.[1] ?? 0);
+  return {
+    programNumber: String(r.tab),
+    HorseName: r.horse.replaceAll("'", " ").trim(),
+    JockeyName: jockeyName(r),
+    WinOdd: String(r.odds ?? NO_ODDS),
+    PlaceOdd: String(NO_ODDS),
+    stable: r.trainer ?? "",
+    type: "--",
+    weight: r.weight == null ? "" : (r.weight + allowance).toFixed(1), // weight actually carried
+    runnerLane: r.bp == null ? "" : String(r.bp),
+  };
+}
+
+// no status field in this format: scratched runners are listed like the others
+export function toDisplay(scraped: ScrapedRace[], program = DEFAULT_PROGRAM) {
+  const race = numbered(scraped).map(({ r, num }) => {
+    const d = parseDate(r.date);
+    return {
+      RaceDate: `${d.y}${d.m}${d.d}`,
+      RaceNumber: num,
+      BreedType: "",
+      RaceName: r.name ?? "",
+      Distance: String(r.distanceM ?? ""),
+      PostTime: (r.startTime ?? "").replace(":", ""),
+      runners: r.runners.map(toDisplayRunner),
+    };
+  });
+  const programDate = race[0].RaceDate;
+  const highest = String(race.at(-1)!.RaceNumber);
+  return {
+    [program.name]: {
+      [programDate]: {
+        programName: program.name,
+        programDate,
+        programNumber: "1",
+        programLongName: program.longName,
+        currentRace: highest, // as in the sample: same as highestRace
+        highestRace: highest,
+        minutesToPost: "0",
+        race,
       },
     },
   };

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Entry point: urls -> browser -> parse -> JSON array (stdout + file).
+// Entry point: urls -> browser -> parse -> caisse.json + display.json.
 // No argument + a terminal: asks each parameter (Enter = default). Any argument: no questions.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { fetchRawPages } from "./browser.ts";
 import { ENGINES, isEngine } from "./engines.ts";
 import { isChallenge } from "./challenge.ts";
-import { DEFAULT_PROGRAM, toProgram, type ScrapedRace } from "./format.ts";
+import { DEFAULT_PROGRAM, toDisplay, toProgram, type ScrapedRace } from "./format.ts";
 import { DEFAULT_FIXTURE, DEFAULT_RACES, fixtureUrls } from "./lib.ts";
 import { parseRace } from "./parse.ts";
 
@@ -22,7 +22,7 @@ const { positionals, values } = parseArgs({
     "prog-code": { type: "string", default: DEFAULT_PROGRAM.code }, // output progCode
     "prog-name": { type: "string", default: DEFAULT_PROGRAM.name }, // output progName / progShortName
     "prog-long-name": { type: "string", default: DEFAULT_PROGRAM.longName }, // output progLongName
-    output: { type: "string", short: "o", default: "out/races.json" },
+    output: { type: "string", short: "o", default: "out" }, // directory for caisse.json and display.json
     help: { type: "boolean", short: "h" },
   },
   allowPositionals: true,
@@ -30,7 +30,7 @@ const { positionals, values } = parseArgs({
 if (values.help) {
   console.log(
     "Usage: npm run scrape -- [url ...] [-f urls.txt] [-n fixture] [--races 8] [-e cloak|clearcote|camoufox] [--license-key KEY]\n" +
-      "         [--prog-code CDM10] [--prog-name CDM] [--prog-long-name \"Champ De Mars\"] [-o out/races.json]\n" +
+      "         [--prog-code CDM10] [--prog-name CDM] [--prog-long-name \"Champ De Mars\"] [-o out]\n" +
       "No argument in a terminal: interactive questions with defaults.",
   );
   process.exit(0);
@@ -102,9 +102,13 @@ if (!races.length) {
 }
 
 const program = { code: opts["prog-code"], name: opts["prog-name"], longName: opts["prog-long-name"] };
-const json = JSON.stringify(toProgram(races, new Date(), program), null, 2);
-console.log(json);
-await mkdir(dirname(opts.output), { recursive: true });
-await writeFile(opts.output, `${json}\n`, "utf8");
-console.error(`Saved ${races.length}/${urls.length} races to ${opts.output}`);
+const files = {
+  "caisse.json": toProgram(races, new Date(), program),
+  "display.json": toDisplay(races, program),
+};
+await mkdir(opts.output, { recursive: true });
+for (const [name, data] of Object.entries(files)) {
+  await writeFile(join(opts.output, name), `${JSON.stringify(data, null, 2)}\n`, "utf8");
+}
+console.error(`Saved ${races.length}/${urls.length} races to ${Object.keys(files).map((n) => join(opts.output, n)).join(" and ")}`);
 process.exitCode = failures.length ? 1 : 0;
